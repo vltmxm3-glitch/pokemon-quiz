@@ -146,8 +146,7 @@
     openModal('<h3>⚙️ 어른용 설정</h3><div class="settings">' +
       '<div>나올 문제 영역</div>' + AREA_KEYS.map(row).join('') +
       '<div class="note">하나 이상은 켜 두어야 해요.</div><hr>' +
-      '<label><input type="checkbox" id="autoReadCb"' + (SAVE.data.settings.autoRead ? ' checked' : '') + '> 📢 문제가 나오면 자동으로 읽어 주기</label>' +
-      '<div class="note">끄면 오른쪽 위 📢 버튼을 누를 때만 읽어요.</div><hr>' +
+
       '<button class="btn small" id="resetBtn">기록 지우기 (도장은 남김)</button>' +
       '<div class="note" id="resetNote"></div></div>');
     document.querySelectorAll('[data-area]').forEach(function (cb) {
@@ -158,7 +157,6 @@
         SAVE.persist();
       });
     });
-    $('autoReadCb').addEventListener('change', function () { SAVE.data.settings.autoRead = this.checked; SAVE.persist(); });
     var armed = false;
     $('resetBtn').addEventListener('click', function () {
       if (!armed) { armed = true; $('resetBtn').textContent = '정말 지울까요? 한 번 더 누르세요'; return; }
@@ -496,9 +494,8 @@
       B.phase = 'who';
       setBubble('누구일까?', '잘 보고 골라 봐!', '');
       setChoices(B.nameChoices, B.mon.name);
-      autoRead();
     }
-    // 📢 소리 내서 읽기: 지금 문제와 보기를 또박또박
+    // 📢 버튼을 누르면 읽기: 지금 문제와 보기 (자동으로 읽지는 않음)
     function readNow() {
       if (!B) return;
       if (B.phase === 'who') { VOICE.question({ q: '누구일까? 잘 보고 골라 봐!', choices: B.nameChoices }); return; }
@@ -511,7 +508,6 @@
       }
       VOICE.text($('qText').textContent);
     }
-    function autoRead() { if (SAVE.data.settings.autoRead) later(readNow, 350); }
     function reveal() {
       B.phase = 'reveal';
       img.classList.remove('sil', 'appear');
@@ -530,7 +526,7 @@
       $('progress').textContent = '문제 ' + (B.qi + 1) + ' / ' + B.qs.length;
       setBubble(q.q, QUIZ.labels[q.cat], q.e || '');
       if (q.trace) askTrace(q);
-      else { setChoices(shuffle([q.a].concat(q.w)), q.a); autoRead(); }
+      else setChoices(shuffle([q.a].concat(q.w)), q.a);
     }
     // ✍️ 따라쓰기 문제: 보기 대신 쓰기 칸. 다 쓰면 정답, 선 밖으로 나가도 하트는 안 깎음.
     var bPad = null;

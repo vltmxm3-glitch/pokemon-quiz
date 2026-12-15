@@ -4,7 +4,7 @@
   var KEY = 'pokemonQuiz.save.v1';
   var AREAS = ['math', 'korean', 'write', 'english'];
   function blank() {
-    return { caught: {}, stamps: [], settings: { sound: true, autoRead: true, areas: { math: true, korean: true, write: true, english: true } }, stats: { battles: 0, sinceGold: 0, seq: 0 }, trace: {} };
+    return { caught: {}, stamps: [], settings: { sound: true, areas: { math: true, korean: true, write: true, english: true } }, stats: { battles: 0, sinceGold: 0, seq: 0 }, trace: {} };
   }
   function load() {
     var d = null;
@@ -15,7 +15,6 @@
     b.stamps = Array.isArray(d.stamps) ? d.stamps : [];
     if (d.settings) {
       if (typeof d.settings.sound === 'boolean') b.settings.sound = d.settings.sound;
-      if (typeof d.settings.autoRead === 'boolean') b.settings.autoRead = d.settings.autoRead;
       if (d.settings.areas) AREAS.forEach(function (a) { if (typeof d.settings.areas[a] === 'boolean') b.settings.areas[a] = d.settings.areas[a]; });
     }
     if (d.trace && typeof d.trace === 'object') b.trace = d.trace;
