@@ -58,7 +58,14 @@
     ['🥄','spoon','숟가락'],['🖐️','hand','손'],['🦶','foot','발'],['👂','ear','귀'],
     ['👃','nose','코'],['👄','mouth','입'],['🥁','drum','북'],['🎹','piano','피아노'],
     ['🎸','guitar','기타'],['🔔','bell','종'],['💧','water','물'],['🔥','fire','불'],
-    ['⛄','snowman','눈사람'],['🌊','wave','파도']
+    ['⛄','snowman','눈사람'],['🌊','wave','파도'],
+    ['🦓','zebra','얼룩말'],['🐨','koala','코알라'],['🦔','hedgehog','고슴도치'],['🦖','dinosaur','공룡'],
+    ['🐬','dolphin','돌고래'],['🐌','snail','달팽이'],['🦩','flamingo','플라밍고'],['🐊','crocodile','악어'],
+    ['🥒','cucumber','오이'],['🍄','mushroom','버섯'],['🧀','cheese','치즈'],['🍩','donut','도넛'],
+    ['🍚','rice','밥'],['🍙','rice ball','주먹밥'],['🚕','taxi','택시'],['🛴','scooter','킥보드'],
+    ['🎨','paint','물감'],['✂️','scissors','가위'],['🪁','kite','연'],['🥢','chopsticks','젓가락'],
+    ['🧤','gloves','장갑'],['👑','crown','왕관'],['🌻','sunflower','해바라기'],['🍀','clover','네잎클로버'],
+    ['🏖️','beach','바닷가'],['🌋','volcano','화산'],['🧸','teddy bear','곰 인형'],['🦷','tooth','이']
   ];
 
   var Q = { math: [], korean: [], english: [] };
@@ -105,6 +112,22 @@
       var others = NUMS.filter(function (x, j) { return j !== i; });
       var icon = ICONS[i % ICONS.length];
       add('english', 'num', '몇 개일까? 영어로 골라 봐!', new Array(i + 2).join(icon), n, pickN(others, 3, r), { k: 'num', n: i + 1 });
+    });
+    // 인사·생활 말
+    var GREET = [
+      ['만났을 때 「안녕!」을 영어로 하면?','hello'],['헤어질 때 「잘 가!」를 영어로 하면?','bye'],
+      ['「고마워」를 영어로 하면?','thank you'],['「미안해」를 영어로 하면?','sorry'],
+      ['「응, 네」를 영어로 하면?','yes'],['「아니요」를 영어로 하면?','no'],
+      ['「잘 자」를 영어로 하면?','good night'],['아침 인사 「좋은 아침」을 영어로 하면?','good morning'],
+      ['「엄마」를 영어로 하면?','mom'],['「아빠」를 영어로 하면?','dad']
+    ];
+    var GW = GREET.map(function (g) { return g[1]; });
+    GREET.forEach(function (g) { add('english', 'greet', g[0], null, g[1], pickN(GW, 3, r, function (x) { return x !== g[1]; })); });
+    // 모양
+    var SHAPES_EN = [['🔺','triangle'],['🟦','square'],['❤️','heart'],['⭕','circle'],['💎','diamond'],['🌙','moon']];
+    SHAPES_EN.forEach(function (c, i) {
+      var others = SHAPES_EN.filter(function (x, j) { return j !== i; });
+      add('english', 'shape', '이 모양을 영어로 하면?', c[0], c[1], pickN(others, 3, r).map(function (x) { return x[1]; }));
     });
   })();
 
@@ -199,19 +222,53 @@
       ['원숭이',['원숭히','원숭니','원승이']],['눈사람',['눈사럼','눈싸람','눔사람']],['그네',['그내','거네','그니']]
     ];
     SPELL.forEach(function (s) { add('korean', 'spell', '바르게 쓴 낱말은?', null, s[0], s[1]); });
+
+    // 자음 + 모음 합치기 (한글 낱글자 음절표 140자)
+    var C14 = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'.split(''), CI = [0, 2, 3, 5, 6, 7, 9, 11, 12, 14, 15, 16, 17, 18];
+    var V10 = 'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ'.split(''), VI = [0, 2, 4, 6, 8, 12, 13, 17, 18, 20];
+    var S = function (ci, vi) { return String.fromCharCode(0xAC00 + (CI[ci] * 21 + VI[vi]) * 28); };
+    C14.forEach(function (c, ci) {
+      V10.forEach(function (v, vi) {
+        var ans = S(ci, vi), w = [];
+        var oc = (ci + 1 + Math.floor(r() * 13)) % 14, ov = (vi + 1 + Math.floor(r() * 9)) % 10;
+        w.push(S(ci, ov));               // 자음은 같고 모음이 다른 글자
+        w.push(S(oc, vi));               // 모음은 같고 자음이 다른 글자
+        var x; do { x = S(Math.floor(r() * 14), Math.floor(r() * 10)); } while (x === ans || w.indexOf(x) >= 0);
+        w.push(x);
+        add('korean', 'combine', '두 글자를 합치면 어떤 글자가 될까?', c + ' ➕ ' + v, ans, w, { k: 'combine' });
+      });
+    });
+    // 낱말의 첫소리 자음 찾기
+    var first = ko.filter(function (wd) { var c = choOf(wd[0]); return C14.indexOf(c) >= 0; });
+    first.forEach(function (wd) {
+      var c = choOf(wd[0]);
+      add('korean', 'firstcho', '「' + wd + '」의 첫소리는?', null, c, pickN(C14, 3, r, function (x) { return x !== c; }), { k: 'firstcho' });
+    });
+    // 색 이름
+    var COLK = [['🔴','빨간색'],['🟠','주황색'],['🟡','노란색'],['🟢','초록색'],['🔵','파란색'],['🟣','보라색'],['⚫','검은색'],['⚪','하얀색'],['🟤','갈색']];
+    COLK.forEach(function (c, i) {
+      var others = COLK.filter(function (x, j) { return j !== i; });
+      add('korean', 'color', '이 색깔의 이름은?', c[0], c[1], pickN(others, 3, r).map(function (x) { return x[1]; }));
+    });
+    // 몇 개일까? (하나 ~ 열)
+    var NATIVE = ['하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉','열'], CI2 = ['🍎','⭐','🎈','🐟','🌸','🍓','🐥','🍪','🚗','🐶'];
+    NATIVE.forEach(function (n, i) {
+      add('korean', 'count', '몇 개일까? 우리말로 골라 봐!', new Array(i + 2).join(CI2[i]), n, pickN(NATIVE, 3, r, function (x) { return x !== n; }));
+    });
   })();
 
   // =====================================================================
   // 덧셈·뺄셈 (코드로 만들기)
   // =====================================================================
-  var MATH_MAX = 10; // 덧셈·뺄셈에 나오는 가장 큰 수
-  function makeMath(r) {
+  var MATH_MAX = 10; // 나오는 가장 큰 수
+  var SHAPES = [['🔺','세모'],['🟦','네모'],['⭕','동그라미'],['⭐','별'],['❤️','하트']];
+  var MATH_KINDS = ['pic', 'picSub', 'add10', 'sub10', 'missing', 'count', 'next', 'big', 'small', 'shape'];
+  function makeMath(r, kind) {
     r = r || Math.random;
     function ri(a, b) { return a + Math.floor(r() * (b - a + 1)); }
     // 5살 수준: 나오는 수(문제 속 수, 정답, 보기)는 모두 1~10 (MATH_MAX)
-    var kinds = ['pic','pic','pic','picSub','picSub','add10','add10','sub10','sub10','missing'];
-    var kind = kinds[Math.floor(r() * kinds.length)];
-    var a, b, ans, e, q = '얼마일까?', op = '+', expr;
+    kind = kind || MATH_KINDS[Math.floor(r() * MATH_KINDS.length)];
+    var a, b, ans, e, q = '얼마일까?', op = '+', expr, w = null, noReadE = false;
     var ICON = ['🍎','⭐','🎈','🐟','🍓','🌸','🍪'][ri(0, 6)];
     var icons = function (n) { return new Array(n + 1).join(ICON); };
     switch (kind) {
@@ -223,16 +280,40 @@
       case 'sub10': a = ri(2, MATH_MAX); b = ri(1, a - 1); ans = a - b; op = '-'; break;
       case 'missing': a = ri(1, 8); ans = ri(1, MATH_MAX - a); b = a + ans;
         e = a + ' + ❓ = ' + b; q = '❓에 들어갈 수는?'; expr = b + '-' + a; break;
+      case 'count': ans = ri(1, MATH_MAX); e = icons(ans); q = '몇 개일까? 세어 봐!'; expr = String(ans); noReadE = true; break;
+      case 'next': a = ri(1, MATH_MAX - 3); ans = a + 3;
+        e = a + ', ' + (a + 1) + ', ' + (a + 2) + ', ❓'; q = '다음에 올 수는?'; expr = String(ans); break;
+      case 'big': case 'small':
+        var nums = pickN([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 4, r);
+        ans = kind === 'big' ? Math.max.apply(null, nums) : Math.min.apply(null, nums);
+        q = kind === 'big' ? '가장 큰 수는?' : '가장 작은 수는?';
+        w = nums.filter(function (x) { return x !== ans; }); expr = String(ans); break;
+      case 'shape':
+        var sh = SHAPES[ri(0, SHAPES.length - 1)];
+        return { cat: 'math', t: kind, q: '이 모양의 이름은?', e: sh[0], a: sh[1], noReadE: true,
+          w: pickN(SHAPES, 3, r, function (x) { return x !== sh; }).map(function (x) { return x[1]; }), chk: { k: 'shape' } };
     }
     if (!e) e = a + (op === '+' ? ' + ' : ' - ') + b + ' = ❓';
     if (!expr) expr = a + op + b;
-    var cand = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3];
-    var w = pickN(cand, 3, r, function (x) { return x >= 1 && x <= MATH_MAX && x !== ans; });
-    return { cat: 'math', t: kind, q: q, e: e, a: String(ans), w: w.map(String), chk: { k: 'math', expr: expr } };
+    if (!w) {
+      var cand = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3];
+      w = pickN(cand, 3, r, function (x) { return x >= 1 && x <= MATH_MAX && x !== ans; });
+    }
+    var o = { cat: 'math', t: kind, q: q, e: e, a: String(ans), w: w.map(String), chk: { k: 'math', expr: expr } };
+    if (noReadE) o.noReadE = true; // 그림을 읽으면 정답이 들리는 문제
+    return o;
   }
-  // 은행에도 미리 만들어 둠 (검사·개수 확인용). 게임 중에는 makeMath 로 매번 새로 만듭니다.
-  (function () { var r = rng(404); for (var i = 0; i < 120; i++) Q.math.push(makeMath(r)); })();
+  // 수학 문제 은행: 종류마다 넉넉히 만들고 같은 문제는 뺌 (게임에서는 이 은행을 고르게 돌려가며 냄)
+  (function () {
+    var r = rng(404), seen = {};
+    MATH_KINDS.forEach(function (kind) {
+      for (var i = 0; i < 80; i++) {
+        var m = makeMath(r, kind), key = m.t + '|' + m.q + '|' + (m.e || '') + '|' + m.a;
+        if (seen[key]) continue; seen[key] = 1; Q.math.push(m);
+      }
+    });
+  })();
 
   window.QUIZ = { bank: Q, vocab: VOCAB, makeMath: makeMath, hangul: HANGUL, mathMax: MATH_MAX,
-    labels: { math: '🔢 덧셈·뺄셈', korean: '가 한글', write: '✍️ 따라쓰기', english: '🔤 영어' } };
+    labels: { math: '🔢 숫자·셈', korean: '가 한글', write: '✍️ 따라쓰기', english: '🔤 영어' } };
 })();

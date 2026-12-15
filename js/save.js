@@ -4,7 +4,7 @@
   var KEY = 'pokemonQuiz.save.v1';
   var AREAS = ['math', 'korean', 'write', 'english'];
   function blank() {
-    return { caught: {}, stamps: [], settings: { sound: true, areas: { math: true, korean: true, write: true, english: true } }, stats: { battles: 0, sinceGold: 0, seq: 0 }, trace: {} };
+    return { caught: {}, stamps: [], settings: { sound: true, areas: { math: true, korean: true, write: true, english: true } }, stats: { battles: 0, sinceGold: 0, seq: 0 }, trace: {}, decks: {} };
   }
   function load() {
     var d = null;
@@ -18,6 +18,7 @@
       if (d.settings.areas) AREAS.forEach(function (a) { if (typeof d.settings.areas[a] === 'boolean') b.settings.areas[a] = d.settings.areas[a]; });
     }
     if (d.trace && typeof d.trace === 'object') b.trace = d.trace;
+    if (d.decks && typeof d.decks === 'object') b.decks = d.decks; // 문제 덱(고르게 내기) 위치
     if (d.stats) { b.stats.battles = d.stats.battles | 0; b.stats.sinceGold = d.stats.sinceGold | 0; b.stats.seq = d.stats.seq | 0; }
     if (!AREAS.some(function (a) { return b.settings.areas[a]; })) b.settings.areas.math = true;
     return b;

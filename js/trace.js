@@ -66,26 +66,29 @@
   }
 
   // ---------- 학습 단계 ----------
-  var CHO = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'.split('');
   var CHO_IDX = [0, 2, 3, 5, 6, 7, 9, 11, 12, 14, 15, 16, 17, 18];
-  var CHO_NAME = ['기역', '니은', '디귿', '리을', '미음', '비읍', '시옷', '이응', '지읒', '치읓', '키읔', '티읕', '피읖', '히읗'];
-  var VOW = 'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ'.split('');
-  var VOW_SAY = '아야어여오요우유으이'.split('');
   function syl(c, j) { return String.fromCharCode(0xAC00 + (c * 21 + j) * 28); }
   function sylStage(id, j, color) {
     var items = CHO_IDX.map(function (c) { return syl(c, j); });
     return { id: id, name: items.slice(0, 3).join(''), sub: items[0] + ' ~ ' + items[13], items: items, say: items, color: color };
   }
+  // 한글 낱글자 음절표: 기본 자음 14 × 기본 모음 10 = 140자. 연습 화면은 모음별 10단계(각 14자)
   var STAGES = [
-    { id: 'cons', name: '자음', sub: 'ㄱ ~ ㅎ', items: CHO, say: CHO_NAME, color: '#ff4d5a' },
-    { id: 'vow', name: '모음', sub: 'ㅏ ~ ㅣ', items: VOW, say: VOW_SAY, color: '#3fa7ff' },
     sylStage('a', 0, '#f07a2c'),
+    sylStage('ya', 2, '#e8506a'),
     sylStage('eo', 4, '#c98a00'),
+    sylStage('yeo', 6, '#8a6d1f'),
     sylStage('o', 8, '#23974b'),
+    sylStage('yo', 12, '#3a8f3a'),
     sylStage('u', 13, '#1f9fa8'),
+    sylStage('yu', 17, '#2f7fc8'),
     sylStage('eu', 18, '#6c63d9'),
     sylStage('i', 20, '#c8509e')
   ];
+  // 140자 전체 (음절표 순서: 가 갸 거 겨 … 히). 배틀 따라쓰기 문제는 이 140자를 고르게 돌려가며 냄
+  var ALL = [];
+  CHO_IDX.forEach(function (c) { [0, 2, 4, 6, 8, 12, 13, 17, 18, 20].forEach(function (j) { var ch = syl(c, j); ALL.push({ ch: ch, say: ch }); }); });
+
   // 획 순서별 색: ①빨강 ②주황 ③초록 ④파랑 (⑤ 이상은 보라)
   var ORDER = ['#ff4d5a', '#f5891f', '#2fae5f', '#2f8fd8', '#8a5cd6', '#c8509e'];
   var INK = ORDER;
@@ -523,16 +526,6 @@
     };
   }
 
-  // 배틀용: 무작위 글자 하나 (자음·모음이 조금 더 자주)
-  function randomLetter() {
-    var w = [3, 2, 1, 1, 1, 1, 1, 1], total = 0, i;
-    for (i = 0; i < w.length; i++) total += w[i];
-    var r = Math.random() * total;
-    for (i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) break; }
-    var st = STAGES[Math.min(i, STAGES.length - 1)], n = Math.floor(Math.random() * st.items.length);
-    return { ch: st.items[n], say: st.say[n], stage: st.id };
-  }
-
-  window.TRACE = { STAGES: STAGES, INK: INK, ORDER: ORDER, createPad: createPad, speak: speak, speakLetter: speakLetter, randomLetter: randomLetter,
+  window.TRACE = { STAGES: STAGES, INK: INK, ORDER: ORDER, createPad: createPad, speak: speak, speakLetter: speakLetter, ALL: ALL,
     letterStrokes: letterStrokes, follow: follow };
 })();
