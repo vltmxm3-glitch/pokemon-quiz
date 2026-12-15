@@ -293,7 +293,8 @@
         return { cat: 'math', t: kind, q: '이 모양의 이름은?', e: sh[0], a: sh[1], noReadE: true,
           w: pickN(SHAPES, 3, r, function (x) { return x !== sh; }).map(function (x) { return x[1]; }), chk: { k: 'shape' } };
     }
-    if (!e) e = a + (op === '+' ? ' + ' : ' - ') + b + ' = ❓';
+    // 식은 덧셈·뺄셈 문제에만 (가장 큰/작은 수 문제는 보기만 보고 고름 — 식을 만들면 'undefined + undefined'가 됨)
+    if (!e && (kind === 'add10' || kind === 'sub10')) e = a + (op === '+' ? ' + ' : ' - ') + b + ' = ❓';
     if (!expr) expr = a + op + b;
     if (!w) {
       var cand = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3];
