@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var synth = window.speechSynthesis || null, voices = [], token = 0;
-  var RATE_KO = 0.78, RATE_EN = 0.7, RATE_LETTER = 0.6;
+  var RATE_KO = 1.15, RATE_EN = 1.05, RATE_LETTER = 0.9; // 처음(0.78·0.7·0.6)보다 약 1.5배 빠르게
 
   function load() { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } }
   if (synth) {
@@ -54,6 +54,7 @@
   }
 
   // ---------- 읽기 좋게 바꾸기 ----------
+  var BEON = ['일번', '이번', '삼번', '사번', '오번', '육번'];
   var NUM = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'];
   var EMOJI = { '⭐': '별', '🍎': '사과', '🎈': '풍선', '🐟': '물고기', '🍓': '딸기', '🌸': '꽃', '🍪': '쿠키',
     '🔴': '빨간색', '🟠': '주황색', '🟡': '노란색', '🟢': '초록색', '🔵': '파란색', '🟣': '보라색', '⚫': '검은색', '⚪': '하얀색', '🟤': '갈색' };
@@ -72,7 +73,7 @@
   // 한국어·영어가 섞인 글을 조각으로 (영어는 영어 음성)
   function mixed(text, gap) {
     var out = [], re = /[A-Za-z][A-Za-z' ]*[A-Za-z]|[A-Za-z]/g, last = 0, m;
-    text = text.replace(/[「」]/g, ' ').replace(/\s+/g, ' ').trim();
+    text = text.replace(/[「」]/g, ' ').replace(/♀/g, ' 암컷').replace(/♂/g, ' 수컷').replace(/\s+/g, ' ').trim();
     while ((m = re.exec(text))) {
       if (m.index > last) out.push({ t: text.slice(last, m.index).trim(), gap: 150 });
       out.push({ t: m[0], lang: 'en', gap: 150 });
@@ -112,13 +113,15 @@
 
   // 문제 읽기: 질문 → (그림·식) → 1번 … 2번 …
   function question(o) {
-    var items = mixed(o.q, 500);
-    if (o.e) items = items.concat(mixed(expr(o.e), 600));
-    else if (items.length) items[items.length - 1].gap = 600;
+    var GAP = 1000; // 문제 → 보기, 보기 → 다음 보기 사이 약 1초
+    var items = mixed(o.q, 400);
+    if (o.e) items = items.concat(mixed(expr(o.e), GAP));
+    else if (items.length) items[items.length - 1].gap = GAP;
     (o.choices || []).forEach(function (c, i) {
-      items.push({ t: (i + 1) + '번', gap: 200 });
+      // '1번'은 음성이 '한 번'으로 읽어서 글자로 '일번, 이번…'
+      items.push({ t: (BEON[i] || (i + 1) + '번'), gap: 120 });
       var ct = choiceText(c);
-      ct.forEach(function (x, k) { x.gap = k === ct.length - 1 ? 550 : 150; items.push(x); });
+      ct.forEach(function (x, k) { x.gap = k === ct.length - 1 ? GAP : 120; items.push(x); });
     });
     say(items);
   }
@@ -126,7 +129,7 @@
   function letter(name, intro) {
     say([
       { t: intro === false ? '' : '이 글자는', gap: 250 },
-      { t: name, rate: RATE_LETTER, gap: 700 },
+      { t: name, rate: RATE_LETTER, gap: 600 },
       { t: name, rate: RATE_LETTER, gap: 0 }
     ]);
   }
