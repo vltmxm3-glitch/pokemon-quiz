@@ -42,6 +42,9 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
   position: fixed; top: 0.5rem; right: 0.6rem; z-index: 50; width: 3rem; height: 3rem; border-radius: 50%;
   border: 0.18rem solid var(--ink); background: #fff; font-size: 1.5rem; box-shadow: var(--shadow); padding: 0;
 }
+.read-btn { right: 4rem; font-size: 1.4rem; background: var(--yellow); }
+.read-btn:active { transform: translateY(0.15rem); }
+#scr-trace .topbar { padding-right: 7.6rem; }
 #flash { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #fff; }
 #flash.go { animation: flash 0.75s steps(1) forwards; }
 @keyframes flash { 0%{opacity:1;background:#fff} 15%{opacity:1;background:#222} 30%{opacity:1;background:#fff} 45%{opacity:1;background:#222} 60%{opacity:1;background:#fff} 100%{opacity:0} }
@@ -121,7 +124,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #scr-battle.desert { background: radial-gradient(ellipse at 25% 72%, #e0a64c 0 22%, transparent 23%), linear-gradient(#fff1c4, #f1c271); }
 #scr-battle.sea { background: radial-gradient(ellipse at 25% 72%, #2f8fe0 0 22%, transparent 23%), linear-gradient(#d6f3ff, #6cc3ff); }
 #scr-battle.goldb { background: radial-gradient(ellipse at 25% 72%, #f0a500 0 22%, transparent 23%), radial-gradient(circle at 80% 15%, #fff 0 1%, transparent 1.5%), radial-gradient(circle at 60% 30%, #fff 0 0.8%, transparent 1.2%), linear-gradient(#fff7c9, #ffd23f); }
-.battle-top { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 4.2rem 0.2rem 0.6rem; }
+.battle-top { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 7.6rem 0.2rem 0.6rem; }
 .hearts { font-size: 1.9rem; letter-spacing: 0.1rem; line-height: 1; }
 .hearts span { display: inline-block; }
 .hearts span.lost { animation: heartbreak .5s ease-out; filter: grayscale(1); opacity: .45; }

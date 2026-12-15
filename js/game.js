@@ -67,11 +67,17 @@
     if (name === 'region') renderRegions();
     if (name !== 'trace') Practice.leave();
     if (name !== 'home') Home.stop();
+    $('readBtn').hidden = !(name === 'battle' || name === 'trace');
+    if (name !== 'battle' && name !== 'trace') VOICE.stop();
   }
   document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { SFX.play('tap'); show(b.getAttribute('data-go')); }); });
 
   // ---------- 소리 버튼 ----------
   function renderSound() { $('soundBtn').textContent = SAVE.data.settings.sound ? '🔊' : '🔇'; SFX.setEnabled(SAVE.data.settings.sound); }
+  $('readBtn').addEventListener('click', function () {
+    if (!SAVE.data.settings.sound) { SAVE.data.settings.sound = true; SAVE.persist(); renderSound(); } // 소리가 꺼져 있으면 켜고 읽기
+    if (current === 'battle') Battle.read(); else if (current === 'trace') Practice.say();
+  });
   $('soundBtn').addEventListener('click', function () { SAVE.data.settings.sound = !SAVE.data.settings.sound; SAVE.persist(); renderSound(); SFX.play('tap'); });
 
   // ---------- 창(모달) ----------
@@ -140,6 +146,8 @@
     openModal('<h3>⚙️ 어른용 설정</h3><div class="settings">' +
       '<div>나올 문제 영역</div>' + AREA_KEYS.map(row).join('') +
       '<div class="note">하나 이상은 켜 두어야 해요.</div><hr>' +
+      '<label><input type="checkbox" id="autoReadCb"' + (SAVE.data.settings.autoRead ? ' checked' : '') + '> 📢 문제가 나오면 자동으로 읽어 주기</label>' +
+      '<div class="note">끄면 오른쪽 위 📢 버튼을 누를 때만 읽어요.</div><hr>' +
       '<button class="btn small" id="resetBtn">기록 지우기 (도장은 남김)</button>' +
       '<div class="note" id="resetNote"></div></div>');
     document.querySelectorAll('[data-area]').forEach(function (cb) {
@@ -150,6 +158,7 @@
         SAVE.persist();
       });
     });
+    $('autoReadCb').addEventListener('change', function () { SAVE.data.settings.autoRead = this.checked; SAVE.persist(); });
     var armed = false;
     $('resetBtn').addEventListener('click', function () {
       if (!armed) { armed = true; $('resetBtn').textContent = '정말 지울까요? 한 번 더 누르세요'; return; }
@@ -487,7 +496,22 @@
       B.phase = 'who';
       setBubble('누구일까?', '잘 보고 골라 봐!', '');
       setChoices(B.nameChoices, B.mon.name);
+      autoRead();
     }
+    // 📢 소리 내서 읽기: 지금 문제와 보기를 또박또박
+    function readNow() {
+      if (!B) return;
+      if (B.phase === 'who') { VOICE.question({ q: '누구일까? 잘 보고 골라 봐!', choices: B.nameChoices }); return; }
+      var q = B.qs && B.qs[B.qi];
+      if (B.phase === 'quiz' && q) {
+        if (q.trace) { TRACE.speakLetter(q.say); return; }
+        // 한글 그림 문제는 그림 이름을 읽으면 정답이 들리므로 그림은 읽지 않음
+        VOICE.question({ q: q.q, e: q.cat === 'korean' ? '' : q.e, choices: B.choices });
+        return;
+      }
+      VOICE.text($('qText').textContent);
+    }
+    function autoRead() { if (SAVE.data.settings.autoRead) later(readNow, 350); }
     function reveal() {
       B.phase = 'reveal';
       img.classList.remove('sil', 'appear');
@@ -506,7 +530,7 @@
       $('progress').textContent = '문제 ' + (B.qi + 1) + ' / ' + B.qs.length;
       setBubble(q.q, QUIZ.labels[q.cat], q.e || '');
       if (q.trace) askTrace(q);
-      else setChoices(shuffle([q.a].concat(q.w)), q.a);
+      else { setChoices(shuffle([q.a].concat(q.w)), q.a); autoRead(); }
     }
     // ✍️ 따라쓰기 문제: 보기 대신 쓰기 칸. 다 쓰면 정답, 선 밖으로 나가도 하트는 안 깎음.
     var bPad = null;
@@ -530,19 +554,20 @@
           if (B !== my) return;
           SFX.play('correct');
           $('qCat').textContent = q.say + '! 잘 썼어!';
-          later(function () { TRACE.speak(q.say); }, 300);
+          later(function () { TRACE.speakLetter(q.say, false); }, 300);
           B.qi++;
           later(function () { dropPad(); if (B.qi < B.qs.length) askQ(); else readyToThrow(); }, 1500);
         }
       });
-      $('btSound').addEventListener('click', function () { TRACE.speak(q.say); });
+      $('btSound').addEventListener('click', function () { TRACE.speakLetter(q.say); });
       $('btClear').addEventListener('click', function () { SFX.play('tap'); if (bPad && !bPad.isSolved()) { bPad.clear(); $('qCat').textContent = '①번 흰 선부터 다시 써 봐!'; } });
       $('btDemo').addEventListener('click', function () { SFX.play('tap'); if (bPad) bPad.demo(); });
       bPad.setLetter(q.ch, TRACE.INK[rand(TRACE.INK.length)]);
-      later(function () { TRACE.speak(q.say); }, 250);
+      later(function () { TRACE.speakLetter(q.say); }, 400);
     }
     function choose(i) {
       if (!B || B.busy || B.wrong[i]) return;
+      VOICE.stop();
       var btn = $('choices').querySelector('[data-i="' + i + '"]');
       var val = B.choices[i];
       if (String(val) === String(B.answer)) {
@@ -632,7 +657,7 @@
     });
     $('btnRun').addEventListener('click', function () { SFX.play('tap'); run(); });
 
-    return { start: start, get: function () { return B; }, choose: choose };
+    return { start: start, get: function () { return B; }, choose: choose, read: readNow };
   })();
 
   // =====================================================================
@@ -671,7 +696,7 @@
       setMeter(0);
       renderStrip();
       pad.setLetter(stage.items[idx], TRACE.INK[(ST.indexOf(stage) * 3 + idx) % TRACE.INK.length]);
-      TRACE.speak(stage.say[idx]);
+      TRACE.speakLetter(stage.say[idx]);
     }
     function pickStage(s, start) {
       stage = s;
@@ -693,7 +718,7 @@
           SFX.play('correct');
           $('trHint').textContent = stage.say[idx] + '! ' + ['잘했어!', '최고야!', '멋져!', '훌륭해!'][rand(4)];
           var sayNow = stage.say[idx], at = idx, st = stage;
-          setTimeout(function () { if (st === stage && at === idx) TRACE.speak(sayNow); }, 400);
+          setTimeout(function () { if (st === stage && at === idx) TRACE.speakLetter(sayNow, false); }, 400);
           $('trNext').disabled = false; $('trNext').classList.add('ready');
           renderStrip(); renderStages();
         }
@@ -716,7 +741,7 @@
     $('trNext').addEventListener('click', next);
     $('trClear').addEventListener('click', function () { SFX.play('tap'); if (solved) go(idx); else { pad.clear(); $('trHint').textContent = '①번 흰 선부터 다시 써 봐!'; } });
     $('trDemo').addEventListener('click', function () { SFX.play('tap'); if (solved) go(idx); else pad.demo(); });
-    $('trSound').addEventListener('click', function () { TRACE.speak(stage.say[idx]); });
+    $('trSound').addEventListener('click', function () { TRACE.speakLetter(stage.say[idx]); });
     $('btnTraceBack').addEventListener('click', function () { SFX.play('tap'); show('title'); });
     return {
       open: function () {
@@ -726,7 +751,8 @@
         requestAnimationFrame(function () { pickStage(s); });
       },
       pad: function () { return pad; },
-      leave: function () { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} },
+      leave: function () { },
+      say: function () { TRACE.speakLetter(stage.say[idx]); },
       doneCount: function () { return ST.reduce(function (n, s) { return n + done(s).length; }, 0); },
       total: function () { return ST.reduce(function (n, s) { return n + s.items.length; }, 0); }
     };

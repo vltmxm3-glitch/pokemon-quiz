@@ -98,19 +98,9 @@
   var DEMO_LOOPS = 2;
 
   // ---------- 음성 (기기의 한국어 음성) ----------
-  function speak(text) {
-    try {
-      if (window.SFX && !window.SFX.isEnabled()) return;
-      var s = window.speechSynthesis; if (!s) return;
-      s.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'ko-KR'; u.rate = 0.8; u.pitch = 1.1;
-      var v = s.getVoices().filter(function (v) { return /^ko/i.test(v.lang); })[0];
-      if (v) u.voice = v;
-      s.speak(u);
-    } catch (e) { /* 음성 없음은 무시 */ }
-  }
-  try { if (window.speechSynthesis) window.speechSynthesis.getVoices(); } catch (e) {}
+  // 읽기는 js/voice.js 에 맡김: 문장은 천천히, 글자 이름은 "이 글자는, 시옷 … 시옷" 처럼 두 번 또박또박
+  function speak(text) { if (window.VOICE) window.VOICE.text(text); }
+  function speakLetter(name, intro) { if (window.VOICE) window.VOICE.letter(name, intro); }
 
   // ---------- 선 도구 ----------
   function resample(pts, step) { // 점 사이를 step 간격으로 촘촘히
@@ -543,6 +533,6 @@
     return { ch: st.items[n], say: st.say[n], stage: st.id };
   }
 
-  window.TRACE = { STAGES: STAGES, INK: INK, ORDER: ORDER, createPad: createPad, speak: speak, randomLetter: randomLetter,
+  window.TRACE = { STAGES: STAGES, INK: INK, ORDER: ORDER, createPad: createPad, speak: speak, speakLetter: speakLetter, randomLetter: randomLetter,
     letterStrokes: letterStrokes, follow: follow };
 })();
