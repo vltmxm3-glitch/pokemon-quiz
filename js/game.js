@@ -74,6 +74,23 @@
 
   // ---------- 소리 버튼 ----------
   function renderSound() { $('soundBtn').textContent = SAVE.data.settings.sound ? '🔊' : '🔇'; SFX.setEnabled(SAVE.data.settings.sound); }
+  // 읽기가 안 될 때 화면 아래에 안내 (같은 안내는 한 번만)
+  var toastTimer = 0, toastShown = {};
+  function toast(msg, ms) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 7000);
+  }
+  $('toast').addEventListener('click', function () { this.hidden = true; });
+  VOICE.onProblem(function (kind) {
+    if (toastShown[kind]) return; toastShown[kind] = true;
+    var M = {
+      nosupport: '이 화면(앱 안 브라우저)은 읽어 주기를 못 해요. 오른쪽 위 ⋮ → "다른 브라우저로 열기"로 크롬(아이폰은 사파리)에서 열어 주세요.',
+      nostart: '읽는 소리가 안 나면: 휴대폰 설정 → 일반 → 텍스트 음성 변환(TTS)에서 한국어 음성을 설치하고, 카카오톡 등 앱 안이라면 크롬으로 열어 주세요.',
+      nolang: '휴대폰에 한국어 읽기 음성이 없어요. 설정 → 일반 → 텍스트 음성 변환(TTS) → 언어: 한국어 → 음성 데이터 설치',
+      blocked: '브라우저가 읽기를 막았어요. 📢 버튼을 한 번 더 눌러 주세요.'
+    };
+    toast(M[kind] || '읽어 주기 소리가 나지 않아요.', 9000);
+  });
   $('readBtn').addEventListener('click', function () {
     if (!SAVE.data.settings.sound) { SAVE.data.settings.sound = true; SAVE.persist(); renderSound(); } // 소리가 꺼져 있으면 켜고 읽기
     if (current === 'battle') Battle.read(); else if (current === 'trace') Practice.say();
@@ -146,7 +163,8 @@
     openModal('<h3>⚙️ 어른용 설정</h3><div class="settings">' +
       '<div>나올 문제 영역</div>' + AREA_KEYS.map(row).join('') +
       '<div class="note">하나 이상은 켜 두어야 해요.</div><hr>' +
-
+      '<div>📢 읽어 주기 음성</div><div class="note" id="voiceState"></div>' +
+      '<button class="btn small" id="voiceTest">🔊 읽기 시험하기</button><hr>' +
       '<button class="btn small" id="resetBtn">기록 지우기 (도장은 남김)</button>' +
       '<div class="note" id="resetNote"></div></div>');
     document.querySelectorAll('[data-area]').forEach(function (cb) {
@@ -156,6 +174,14 @@
         if (!Object.keys(a).some(function (x) { return a[x]; })) { a[k] = true; cb.checked = true; }
         SAVE.persist();
       });
+    });
+    var vs = VOICE.status();
+    $('voiceState').textContent = !vs.supported ? '이 브라우저는 읽어 주기를 지원하지 않아요. 크롬·삼성 인터넷·사파리로 열어 주세요.'
+      : (vs.ko.length ? '한국어 음성 ' + vs.ko.length + '개 있음' + (vs.chosen ? ' · 사용: ' + vs.chosen : '')
+        : '한국어 음성 목록이 비어 있어요(전체 ' + vs.total + '개). 시험하기로 소리가 나는지 확인해 주세요.');
+    $('voiceTest').addEventListener('click', function () {
+      if (!SAVE.data.settings.sound) { SAVE.data.settings.sound = true; SAVE.persist(); renderSound(); }
+      VOICE.say([{ t: '안녕하세요. 포켓몬 퀴즈 탐험대예요.' }]);
     });
     var armed = false;
     $('resetBtn').addEventListener('click', function () {

@@ -45,6 +45,9 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .read-btn { right: 4rem; font-size: 1.4rem; background: var(--yellow); }
 .read-btn:active { transform: translateY(0.15rem); }
 #scr-trace .topbar { padding-right: 7.6rem; }
+.toast { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 80;
+  width: min(36rem, calc(100vw - 2rem)); background: #2b2b3a; color: #fff; border-radius: 1rem; padding: 0.8rem 1rem;
+  font-size: 1.1rem; line-height: 1.45; box-shadow: var(--shadow); cursor: pointer; }
 #flash { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #fff; }
 #flash.go { animation: flash 0.75s steps(1) forwards; }
 @keyframes flash { 0%{opacity:1;background:#fff} 15%{opacity:1;background:#222} 30%{opacity:1;background:#fff} 45%{opacity:1;background:#222} 60%{opacity:1;background:#fff} 100%{opacity:0} }

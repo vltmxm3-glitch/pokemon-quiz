@@ -29,28 +29,71 @@
 
   function stop() { token++; try { if (synth) synth.cancel(); } catch (e) {} }
 
+  // 문제가 생기면 게임에 알림: 'nosupport'(이 브라우저는 읽기 불가) 'nostart'(소리가 시작 안 됨)
+  // 'nolang'(한국어 음성 없음) 'blocked'(브라우저가 막음)
+  var problemCb = null;
+  function report(kind) { try { if (problemCb) problemCb(kind); } catch (e) {} }
+  var live = []; // 크롬이 읽는 도중 문장 객체를 지워 끝 알림이 안 오는 문제 방지
+
   // items: [{ t: 글, lang: 'ko'|'en', rate, gap: 다음 조각까지 쉬는 ms }]
   function say(items, opts) {
+    var busy = false;
+    try { busy = !!(synth && (synth.speaking || synth.pending)); } catch (e) {}
     stop();
-    if (!synth || !enabled() || !items || !items.length) return;
-    var my = token, i = 0;
+    if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') { report('nosupport'); return; }
+    if (!enabled() || !items || !items.length) return;
+    var my = token, i = 0, heard = false;
     try { synth.resume(); } catch (e) {}
-    (function next() {
+    // 4.5초 안에 소리가 시작되지 않으면 안내
+    setTimeout(function () { if (my === token && !heard) report('nostart'); }, 4500);
+
+    function speakItem(it, useVoice) {
+      var lang = it.lang === 'en' ? 'en-US' : 'ko-KR';
+      var u = new SpeechSynthesisUtterance(it.t);
+      u.lang = lang; u.rate = it.rate || (lang === 'en-US' ? RATE_EN : RATE_KO); u.pitch = 1; u.volume = 1;
+      var v = useVoice ? pick(lang) : null; if (v) u.voice = v;
+      var done = false;
+      var fin = function () {
+        if (done) return; done = true;
+        live = live.filter(function (x) { return x !== u; });
+        setTimeout(next, it.gap == null ? 350 : it.gap);
+      };
+      u.onstart = function () { heard = true; };
+      u.onend = fin;
+      u.onerror = function (e) {
+        var er = e && e.error;
+        if (done || my !== token) return;
+        if (er === 'interrupted' || er === 'canceled') { fin(); return; }
+        if (useVoice && v) { // 고른 음성이 이 기기에서 안 되면 기본 음성으로 한 번 더
+          done = true; live = live.filter(function (x) { return x !== u; });
+          speakItem(it, false); return;
+        }
+        if (er === 'not-allowed') report('blocked');
+        else if (er === 'language-unavailable' || er === 'voice-unavailable' || er === 'synthesis-unavailable') report('nolang');
+        fin();
+      };
+      // 끝 알림이 안 오는 기기 대비 (글자 수에 맞춘 넉넉한 시간)
+      setTimeout(fin, 3000 + it.t.length * 450 / u.rate);
+      live.push(u);
+      synth.speak(u);
+    }
+    function next() {
       if (my !== token) return;
       if (i >= items.length) { if (opts && opts.onend) opts.onend(); return; }
       var it = items[i++];
       if (!it.t) { setTimeout(next, it.gap || 0); return; }
-      var lang = it.lang === 'en' ? 'en-US' : 'ko-KR';
-      var u = new SpeechSynthesisUtterance(it.t);
-      u.lang = lang; u.rate = it.rate || (lang === 'en-US' ? RATE_EN : RATE_KO); u.pitch = 1; u.volume = 1;
-      var v = pick(lang); if (v) u.voice = v;
-      var done = false;
-      var fin = function () { if (done) return; done = true; setTimeout(next, it.gap == null ? 350 : it.gap); };
-      u.onend = fin; u.onerror = fin;
-      // 끝 알림이 안 오는 기기 대비 (글자 수에 맞춘 넉넉한 시간)
-      setTimeout(fin, 2500 + it.t.length * 450 / u.rate);
-      synth.speak(u);
-    })();
+      speakItem(it, true);
+    }
+    // 일부 안드로이드 크롬: 읽던 것을 멈추자마자 새로 읽으면 소리가 안 남 → 멈춘 직후엔 잠깐 쉬고 시작
+    if (busy) setTimeout(next, 150); else next();
+  }
+  // 어른용 설정에 보여 줄 읽기 음성 상태
+  function status() {
+    if (!synth) return { supported: false, ko: [], total: 0 };
+    load();
+    var ko = voices.filter(function (v) { return v.lang && /^ko/i.test(v.lang); }).map(function (v) { return v.name; });
+    var best = pick('ko-KR');
+    return { supported: true, ko: ko, total: voices.length, chosen: best ? best.name : '' };
   }
 
   // ---------- 읽기 좋게 바꾸기 ----------
@@ -139,5 +182,5 @@
   }
   function text(t) { say([{ t: t }]); }
 
-  window.VOICE = { say: say, stop: stop, question: question, letter: letter, text: text, expr: expr, pickVoice: pick };
+  window.VOICE = { onProblem: function (fn) { problemCb = fn; }, status: status, say: say, stop: stop, question: question, letter: letter, text: text, expr: expr, pickVoice: pick };
 })();
