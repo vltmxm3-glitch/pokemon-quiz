@@ -534,11 +534,11 @@
       var q = B.qs && B.qs[B.qi];
       if (B.phase === 'quiz' && q) {
         if (q.trace) { TRACE.speakLetter(q.say); return; }
-        // 영어 첫 글자 문제: 5~6살은 철자를 모르니 "_olf"를 한 글자씩 읽지 않고
-        // 그림 이름과 영어 낱말을 통째로 들려줌 → "늑대" "wolf" "빈칸에 들어갈 첫 글자는?" "일번 a" …
+        // 영어 첫 글자 문제: 5~6살은 철자를 모르니 "_olf"를 한 글자씩 읽지 않고 낱말을 통째로
+        // → "빈칸에 들어갈 첫 글자는?" (0.5초) "늑대" (0.5초) "wolf"(영어, 느리게) (0.5초) "일번 f" …
         if (q.t === 'first' && q.chk && q.chk.word) {
           var pic = String(q.e || '').split(/\s+/)[0];
-          VOICE.question({ lead: [{ t: VOICE.expr(pic), gap: 200 }, { t: q.chk.word, lang: 'en', gap: 400 }], q: q.q, choices: B.choices });
+          VOICE.question({ q: q.q, after: [{ t: VOICE.expr(pic), gap: 500 }, { t: q.chk.word, lang: 'en', gap: 500 }], choices: B.choices });
           return;
         }
         // 한글 문제·개수 세기·모양 문제는 그림을 읽으면 정답이 들리므로 그림은 읽지 않음
@@ -589,7 +589,7 @@
           if (B !== my) return;
           SFX.play('correct');
           $('qCat').textContent = q.say + '! 잘 썼어!';
-          later(function () { TRACE.speakLetter(q.say, false); }, 300);
+          later(function () { TRACE.speakLetter(q.say, false, true); }, 300); // 다 쓰면 한 번만
           B.qi++;
           later(function () { dropPad(); if (B.qi < B.qs.length) askQ(); else readyToThrow(); }, 1500);
         }
@@ -753,7 +753,7 @@
           SFX.play('correct');
           $('trHint').textContent = stage.say[idx] + '! ' + ['잘했어!', '최고야!', '멋져!', '훌륭해!'][rand(4)];
           var sayNow = stage.say[idx], at = idx, st = stage;
-          setTimeout(function () { if (st === stage && at === idx) TRACE.speakLetter(sayNow, false); }, 400);
+          setTimeout(function () { if (st === stage && at === idx) TRACE.speakLetter(sayNow, false, true); }, 400); // 다 쓰면 한 번만
           $('trNext').disabled = false; $('trNext').classList.add('ready');
           renderStrip(); renderStages();
         }
