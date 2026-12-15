@@ -7,12 +7,29 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#ff4d5a">
 <title>포켓몬 퀴즈 탐험대</title>
+<script>
+  // 새 버전 확인: 휴대폰 브라우저가 예전 파일을 붙잡고 있어도, 게임을 열면 version.txt 를 확인해
+  // 숫자가 다르면 새 주소(?v=새 버전)로 한 번 다시 불러옴. 업데이트할 때 version.txt 와 아래 숫자, 파일 뒤 ?v= 를 함께 올림
+  window.APP_VERSION = '8';
+  (function () {
+    try {
+      fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+        v = (v || '').trim();
+        if (!v || v === window.APP_VERSION) return;
+        var key = 'pq-reload-' + v;
+        if (sessionStorage.getItem(key)) return; // 같은 버전으로 두 번 넘게 다시 불러오지 않음
+        sessionStorage.setItem(key, '1');
+        location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@700&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div id="app">
@@ -159,12 +176,12 @@
   </div>
 </div>
 
-<script src="js/pokemon-data.js"></script>
-<script src="js/questions.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/voice.js"></script>
-<script src="js/save.js"></script>
-<script src="js/trace.js"></script>
-<script src="js/game.js"></script>
+<script src="js/pokemon-data.js?v=8"></script>
+<script src="js/questions.js?v=8"></script>
+<script src="js/sound.js?v=8"></script>
+<script src="js/voice.js?v=8"></script>
+<script src="js/save.js?v=8"></script>
+<script src="js/trace.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
 </body>
 </html>
