@@ -158,7 +158,8 @@
   // 번호와 보기는 띄어쓰기처럼 붙여서 한 번에 읽고, 보기와 보기 사이만 0.5초 쉼
   function question(o) {
     var GAP = 500;
-    var items = mixed(o.q, 150);
+    // lead: 질문 앞에 먼저 읽을 조각 (예: 영어 첫 글자 문제 "늑대" → "wolf")
+    var items = (o.lead || []).concat(mixed(o.q, 150));
     if (o.e) items = items.concat(mixed(expr(o.e), GAP));
     if (items.length) items[items.length - 1].gap = GAP;
     (o.choices || []).forEach(function (c, i) {

@@ -534,6 +534,13 @@
       var q = B.qs && B.qs[B.qi];
       if (B.phase === 'quiz' && q) {
         if (q.trace) { TRACE.speakLetter(q.say); return; }
+        // 영어 첫 글자 문제: 5~6살은 철자를 모르니 "_olf"를 한 글자씩 읽지 않고
+        // 그림 이름과 영어 낱말을 통째로 들려줌 → "늑대" "wolf" "빈칸에 들어갈 첫 글자는?" "일번 a" …
+        if (q.t === 'first' && q.chk && q.chk.word) {
+          var pic = String(q.e || '').split(/\s+/)[0];
+          VOICE.question({ lead: [{ t: VOICE.expr(pic), gap: 200 }, { t: q.chk.word, lang: 'en', gap: 400 }], q: q.q, choices: B.choices });
+          return;
+        }
         // 한글 문제·개수 세기·모양 문제는 그림을 읽으면 정답이 들리므로 그림은 읽지 않음
         VOICE.question({ q: q.q, e: (q.cat === 'korean' || q.noReadE) ? '' : q.e, choices: B.choices });
         return;
