@@ -111,17 +111,21 @@
     return mixed(s, 0);
   }
 
-  // 문제 읽기: 질문 → (그림·식) → 1번 … 2번 …
+  // 문제 읽기: "누구일까?" (0.5초) "일번 아무개" (0.5초) "이번 아무개" …
+  // 번호와 보기는 띄어쓰기처럼 붙여서 한 번에 읽고, 보기와 보기 사이만 0.5초 쉼
   function question(o) {
-    var GAP = 1000; // 문제 → 보기, 보기 → 다음 보기 사이 약 1초
-    var items = mixed(o.q, 400);
+    var GAP = 500;
+    var items = mixed(o.q, 150);
     if (o.e) items = items.concat(mixed(expr(o.e), GAP));
-    else if (items.length) items[items.length - 1].gap = GAP;
+    if (items.length) items[items.length - 1].gap = GAP;
     (o.choices || []).forEach(function (c, i) {
-      // '1번'은 음성이 '한 번'으로 읽어서 글자로 '일번, 이번…'
-      items.push({ t: (BEON[i] || (i + 1) + '번'), gap: 120 });
+      var no = BEON[i] || (i + 1) + '번'; // '1번'은 음성이 '한 번'으로 읽어서 글자로 '일번, 이번…'
       var ct = choiceText(c);
-      ct.forEach(function (x, k) { x.gap = k === ct.length - 1 ? GAP : 120; items.push(x); });
+      if (ct.length === 1 && ct[0].lang !== 'en') items.push({ t: no + ' ' + ct[0].t, gap: GAP }); // 한국어 보기: 한 덩어리로
+      else { // 영어가 섞인 보기: 번호는 한국어, 영어는 영어 음성으로 바로 이어서
+        items.push({ t: no, gap: 0 });
+        ct.forEach(function (x, k) { x.gap = k === ct.length - 1 ? GAP : 0; items.push(x); });
+      }
     });
     say(items);
   }
