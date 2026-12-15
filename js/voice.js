@@ -1,0 +1,136 @@
+// 소리 내어 읽기: 문제·보기·글자 이름을 또박또박 읽어 줍니다 (기기에 들어 있는 음성 사용)
+//  - 가장 자연스러운 한국어 음성을 고름 (예: Edge "SunHi Online (Natural)", 크롬 "Google 한국의")
+//  - 문장을 조각으로 나눠 천천히 읽고, 조각 사이를 잠깐 쉼
+//  - 영어 낱말은 영어 음성으로 읽음
+(function () {
+  'use strict';
+  var synth = window.speechSynthesis || null, voices = [], token = 0;
+  var RATE_KO = 0.78, RATE_EN = 0.7, RATE_LETTER = 0.6;
+
+  function load() { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } }
+  if (synth) {
+    load();
+    try { synth.addEventListener('voiceschanged', load); } catch (e) { synth.onvoiceschanged = load; }
+  }
+  function pick(lang) { // 자연스러운 음성 우선
+    var pre = lang.slice(0, 2).toLowerCase(), best = null, bestScore = -1;
+    voices.forEach(function (v) {
+      if (!v.lang || v.lang.toLowerCase().replace('_', '-').indexOf(pre) !== 0) return;
+      var n = v.name || '', s = 0;
+      if (/natural|neural|online/i.test(n)) s += 4;
+      if (/google/i.test(n)) s += 3;
+      if (/sunhi|yuna|sora|heami|seoyeon|jihun|injoon|aria|jenny|samantha/i.test(n)) s += 2;
+      if (v.localService === false) s += 1;
+      if (s > bestScore) { bestScore = s; best = v; }
+    });
+    return best;
+  }
+  function enabled() { return !(window.SFX && !window.SFX.isEnabled()); }
+
+  function stop() { token++; try { if (synth) synth.cancel(); } catch (e) {} }
+
+  // items: [{ t: 글, lang: 'ko'|'en', rate, gap: 다음 조각까지 쉬는 ms }]
+  function say(items, opts) {
+    stop();
+    if (!synth || !enabled() || !items || !items.length) return;
+    var my = token, i = 0;
+    try { synth.resume(); } catch (e) {}
+    (function next() {
+      if (my !== token) return;
+      if (i >= items.length) { if (opts && opts.onend) opts.onend(); return; }
+      var it = items[i++];
+      if (!it.t) { setTimeout(next, it.gap || 0); return; }
+      var lang = it.lang === 'en' ? 'en-US' : 'ko-KR';
+      var u = new SpeechSynthesisUtterance(it.t);
+      u.lang = lang; u.rate = it.rate || (lang === 'en-US' ? RATE_EN : RATE_KO); u.pitch = 1; u.volume = 1;
+      var v = pick(lang); if (v) u.voice = v;
+      var done = false;
+      var fin = function () { if (done) return; done = true; setTimeout(next, it.gap == null ? 350 : it.gap); };
+      u.onend = fin; u.onerror = fin;
+      // 끝 알림이 안 오는 기기 대비 (글자 수에 맞춘 넉넉한 시간)
+      setTimeout(fin, 2500 + it.t.length * 450 / u.rate);
+      synth.speak(u);
+    })();
+  }
+
+  // ---------- 읽기 좋게 바꾸기 ----------
+  var NUM = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'];
+  var EMOJI = { '⭐': '별', '🍎': '사과', '🎈': '풍선', '🐟': '물고기', '🍓': '딸기', '🌸': '꽃', '🍪': '쿠키',
+    '🔴': '빨간색', '🟠': '주황색', '🟡': '노란색', '🟢': '초록색', '🔵': '파란색', '🟣': '보라색', '⚫': '검은색', '⚪': '하얀색', '🟤': '갈색' };
+  function emojiName(e) {
+    var k = e.replace(/️/g, '');
+    if (EMOJI[k]) return EMOJI[k];
+    var V = (window.QUIZ && window.QUIZ.vocab) || [];
+    for (var i = 0; i < V.length; i++) if (V[i][0].replace(/️/g, '') === k) return V[i][2];
+    return '그림';
+  }
+  function graphemes(s) {
+    try { if (window.Intl && Intl.Segmenter) return Array.from(new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(s), function (x) { return x.segment; }); } catch (e) {}
+    return Array.from(s);
+  }
+  var isEmoji = function (g) { return /\p{Extended_Pictographic}|[\u{1F7E0}-\u{1F7EB}]/u.test(g); };
+  // 한국어·영어가 섞인 글을 조각으로 (영어는 영어 음성)
+  function mixed(text, gap) {
+    var out = [], re = /[A-Za-z][A-Za-z' ]*[A-Za-z]|[A-Za-z]/g, last = 0, m;
+    text = text.replace(/[「」]/g, ' ').replace(/\s+/g, ' ').trim();
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push({ t: text.slice(last, m.index).trim(), gap: 150 });
+      out.push({ t: m[0], lang: 'en', gap: 150 });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push({ t: text.slice(last).trim(), gap: 150 });
+    out = out.filter(function (x) { return x.t; });
+    if (out.length) out[out.length - 1].gap = gap;
+    return out;
+  }
+  // 그림·식(e): 🍎🍎🍎 ➕ 🍎🍎 → "사과 세 개 더하기 사과 두 개", 3 + ❓ = 7 → "3 더하기 얼마는 7"
+  function expr(e) {
+    var g = graphemes(e), parts = [], i = 0;
+    while (i < g.length) {
+      var c = g[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === '➕' || c === '+') { parts.push('더하기'); i++; continue; }
+      if (c === '➖' || c === '-') { parts.push('빼기'); i++; continue; }
+      if (c === '=') { parts.push('는'); i++; continue; }
+      if (c === '❓') { parts.push('얼마'); i++; continue; }
+      if (c === '▢' || c === '_') { parts.push('빈칸'); i++; continue; }
+      if (isEmoji(c)) {
+        var n = 1; while (g[i + n] === c) n++;
+        parts.push(n > 1 ? emojiName(c) + ' ' + (NUM[n] || n) + ' 개' : emojiName(c));
+        i += n; continue;
+      }
+      var w = ''; while (i < g.length && !/\s/.test(g[i]) && !isEmoji(g[i]) && '➕+➖-=❓▢_'.indexOf(g[i]) < 0) w += g[i++];
+      if (w) parts.push(/^[A-Za-z]+$/.test(w) ? w.split('').join(' ') : w); // 영어 낱말 조각은 한 글자씩 (p p l e)
+    }
+    return parts.join(' ').replace(/ 는/g, '는');
+  }
+  function choiceText(c) {
+    var s = String(c), g = graphemes(s).filter(function (x) { return !/\s/.test(x); });
+    if (g.length && g.every(isEmoji)) return [{ t: g.map(emojiName).join(' ') }];
+    return mixed(s, 0);
+  }
+
+  // 문제 읽기: 질문 → (그림·식) → 1번 … 2번 …
+  function question(o) {
+    var items = mixed(o.q, 500);
+    if (o.e) items = items.concat(mixed(expr(o.e), 600));
+    else if (items.length) items[items.length - 1].gap = 600;
+    (o.choices || []).forEach(function (c, i) {
+      items.push({ t: (i + 1) + '번', gap: 200 });
+      var ct = choiceText(c);
+      ct.forEach(function (x, k) { x.gap = k === ct.length - 1 ? 550 : 150; items.push(x); });
+    });
+    say(items);
+  }
+  // 글자 이름: "이 글자는, 시옷 … 시옷" (천천히 두 번)
+  function letter(name, intro) {
+    say([
+      { t: intro === false ? '' : '이 글자는', gap: 250 },
+      { t: name, rate: RATE_LETTER, gap: 700 },
+      { t: name, rate: RATE_LETTER, gap: 0 }
+    ]);
+  }
+  function text(t) { say([{ t: t }]); }
+
+  window.VOICE = { say: say, stop: stop, question: question, letter: letter, text: text, expr: expr, pickVoice: pick };
+})();
