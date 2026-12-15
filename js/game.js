@@ -401,32 +401,38 @@
   // =====================================================================
   // 문제 고르기
   // =====================================================================
-  var recentQ = [];
+  // 덱 뽑기: 카드 덱처럼 전부 섞어 한 장씩 꺼내고, 다 쓰면 다시 섞음 → 모든 문제가 같은 비율로 나옴
+  // (순서는 저장해 두어서 게임을 껐다 켜도 이어짐)
+  function drawDeck(key, n) {
+    var D = SAVE.data.decks, d = D[key];
+    if (!d || d.n !== n || !d.order || d.i >= d.order.length) {
+      var prev = d && d.order ? d.order[d.order.length - 1] : -1;
+      var order = shuffle(Array.from({ length: n }, function (_, i) { return i; }));
+      if (n > 1 && order[0] === prev) { var t = order[0]; order[0] = order[n - 1]; order[n - 1] = t; } // 바로 같은 문제 이어 나오지 않게
+      d = D[key] = { n: n, order: order, i: 0 };
+    }
+    return d.order[d.i++];
+  }
   function pickQuestion(cat) {
-    if (cat === 'math') return QUIZ.makeMath();
-    if (cat === 'write') {
-      var L, n = 0;
-      do { L = TRACE.randomLetter(); n++; } while (n < 10 && recentQ.indexOf(L.ch) >= 0);
-      recentQ.push(L.ch); if (recentQ.length > 60) recentQ.shift();
+    if (cat === 'write') { // 한글 낱글자 음절표 140자를 고르게
+      var L = TRACE.ALL[drawDeck('write', TRACE.ALL.length)];
       return { cat: 'write', t: 'trace', trace: true, ch: L.ch, say: L.say, q: '「' + L.ch + '」 따라 써 봐!' };
     }
-    var bank = QUIZ.bank[cat], types = {};
-    bank.forEach(function (q) { types[q.t] = 1; });
-    var tlist = Object.keys(types), q, tries = 0;
-    do {
-      var t = pick(tlist);
-      q = pick(bank.filter(function (x) { return x.t === t; }));
-      tries++;
-    } while (tries < 20 && recentQ.indexOf(q) >= 0);
-    recentQ.push(q); if (recentQ.length > 60) recentQ.shift();
-    return q;
+    // 문제 종류를 돌려가며 고르고, 그 종류 안에서도 덱으로 (문제가 적은 종류가 너무 자주 반복되지 않게)
+    var bank = QUIZ.bank[cat], tlist = [];
+    bank.forEach(function (q) { if (tlist.indexOf(q.t) < 0) tlist.push(q.t); });
+    var t = tlist[drawDeck(cat + ':kind', tlist.length)];
+    var list = bank.filter(function (x) { return x.t === t; });
+    return list[drawDeck(cat + ':' + t, list.length)];
   }
   function pickQuestions(n) {
     var a = SAVE.data.settings.areas;
     var cats = AREA_KEYS.filter(function (k) { return a[k]; });
     var order = [];
     while (order.length < n) order = order.concat(shuffle(cats));
-    return order.slice(0, n).map(pickQuestion);
+    var qs = order.slice(0, n).map(pickQuestion);
+    SAVE.persist(); // 덱 위치 저장
+    return qs;
   }
 
   // =====================================================================
@@ -528,8 +534,8 @@
       var q = B.qs && B.qs[B.qi];
       if (B.phase === 'quiz' && q) {
         if (q.trace) { TRACE.speakLetter(q.say); return; }
-        // 한글 그림 문제는 그림 이름을 읽으면 정답이 들리므로 그림은 읽지 않음
-        VOICE.question({ q: q.q, e: q.cat === 'korean' ? '' : q.e, choices: B.choices });
+        // 한글 문제·개수 세기·모양 문제는 그림을 읽으면 정답이 들리므로 그림은 읽지 않음
+        VOICE.question({ q: q.q, e: (q.cat === 'korean' || q.noReadE) ? '' : q.e, choices: B.choices });
         return;
       }
       VOICE.text($('qText').textContent);
@@ -968,5 +974,5 @@
   if (SAVE.stampToday()) { renderTitle(); setTimeout(function () { SFX.play('stamp'); showStamps(true); }, 400); }
 
   // 시험용 손잡이 (.test 의 자동 시험에서 씀)
-  window.PQ = { show: show, battle: Battle, practice: Practice, home: Home, field: Field, save: SAVE, cfg: CFG, regions: REGIONS, current: function () { return current; } };
+  window.PQ = { show: show, pick: pickQuestion, battle: Battle, practice: Practice, home: Home, field: Field, save: SAVE, cfg: CFG, regions: REGIONS, current: function () { return current; } };
 })();
