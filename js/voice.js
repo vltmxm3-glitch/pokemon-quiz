@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var synth = window.speechSynthesis || null, voices = [], token = 0;
-  var RATE_KO = 1.15, RATE_EN = 1.05, RATE_LETTER = 0.9; // 처음(0.78·0.7·0.6)보다 약 1.5배 빠르게
+  var RATE_KO = 1.15, RATE_EN = 0.8, RATE_LETTER = 0.9; // 한국어·글자 이름은 처음보다 약 1.5배 빠르게, 영어는 또박또박 느리게
 
   function load() { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } }
   if (synth) {
@@ -114,15 +114,21 @@
   }
   var isEmoji = function (g) { return /\p{Extended_Pictographic}|[\u{1F7E0}-\u{1F7EB}]/u.test(g); };
   // 한국어·영어가 섞인 글을 조각으로 (영어는 영어 음성)
+  // 한국어 조각을 문장·쉼표 단위로 끊어 사이를 잠깐 쉼 (몰아서 읽으면 잘 안 들림)
+  // 예) "누구일까? 잘 보고 골라 봐!" → "누구일까?" (0.3초) "잘 보고 골라 봐!"
+  function phrases(t, out) {
+    t.replace(/([?!.,])\s+/g, '$1\u0001').split('\u0001').forEach(function (p) { p = p.trim(); if (p) out.push({ t: p, gap: 300 }); });
+  }
   function mixed(text, gap) {
     var out = [], re = /[A-Za-z][A-Za-z' ]*[A-Za-z]|[A-Za-z]/g, last = 0, m;
-    text = text.replace(/[「」]/g, ' ').replace(/♀/g, ' 암컷').replace(/♂/g, ' 수컷').replace(/\s+/g, ' ').trim();
+    // 「」는 지우고(조사와 붙여 읽게: 「안녕!」을 → 안녕!을), 기호는 말로
+    text = text.replace(/[「」]/g, '').replace(/♀/g, ' 암컷').replace(/♂/g, ' 수컷').replace(/\s+/g, ' ').trim();
     while ((m = re.exec(text))) {
-      if (m.index > last) out.push({ t: text.slice(last, m.index).trim(), gap: 150 });
-      out.push({ t: m[0], lang: 'en', gap: 150 });
+      if (m.index > last) phrases(text.slice(last, m.index), out);
+      out.push({ t: m[0].trim(), lang: 'en', gap: 200 });
       last = m.index + m[0].length;
     }
-    if (last < text.length) out.push({ t: text.slice(last).trim(), gap: 150 });
+    if (last < text.length) phrases(text.slice(last), out);
     out = out.filter(function (x) { return x.t; });
     if (out.length) out[out.length - 1].gap = gap;
     return out;
@@ -159,8 +165,9 @@
   function question(o) {
     var GAP = 500;
     // lead: 질문 앞에 먼저 읽을 조각 (예: 영어 첫 글자 문제 "늑대" → "wolf")
-    var items = (o.lead || []).concat(mixed(o.q, 150));
+    var items = (o.lead || []).concat(mixed(o.q, GAP));
     if (o.e) items = items.concat(mixed(expr(o.e), GAP));
+    if (o.after) items = items.concat(o.after); // 질문 다음에 읽을 조각 (예: "늑대" "wolf")
     if (items.length) items[items.length - 1].gap = GAP;
     (o.choices || []).forEach(function (c, i) {
       var no = BEON[i] || (i + 1) + '번'; // '1번'은 음성이 '한 번'으로 읽어서 글자로 '일번, 이번…'
@@ -173,13 +180,11 @@
     });
     say(items);
   }
-  // 글자 이름: "이 글자는, 시옷 … 시옷" (천천히 두 번)
-  function letter(name, intro) {
-    say([
-      { t: intro === false ? '' : '이 글자는', gap: 250 },
-      { t: name, rate: RATE_LETTER, gap: 600 },
-      { t: name, rate: RATE_LETTER, gap: 0 }
-    ]);
+  // 글자 이름: 처음엔 "이 글자는, 시옷 … 시옷" (천천히 두 번), once 면 한 번만 (다 쓰고 났을 때)
+  function letter(name, intro, once) {
+    var items = [{ t: intro === false ? '' : '이 글자는', gap: 250 }, { t: name, rate: RATE_LETTER, gap: 600 }];
+    if (!once) items.push({ t: name, rate: RATE_LETTER, gap: 0 });
+    say(items);
   }
   function text(t) { say([{ t: t }]); }
 
