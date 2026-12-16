@@ -29,6 +29,19 @@
 
   function stop() { token++; try { if (synth) synth.cancel(); } catch (e) {} }
 
+  // 아이폰 사파리 등은 사용자가 화면을 터치한 적이 있어야 자동으로 읽을 수 있음
+  // → 처음 터치할 때 소리 없는 짧은 읽기로 미리 깨워 둠 (그 뒤 문제가 나오면 저절로 읽힘)
+  (function unlockOnFirstTouch() {
+    if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') return;
+    var done = false;
+    function unlock() {
+      if (done) return; done = true;
+      try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; synth.speak(u); } catch (e) {}
+      ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.removeEventListener(ev, unlock, true); });
+    }
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.addEventListener(ev, unlock, true); });
+  })();
+
   // 문제가 생기면 게임에 알림: 'nosupport'(이 브라우저는 읽기 불가) 'nostart'(소리가 시작 안 됨)
   // 'nolang'(한국어 음성 없음) 'blocked'(브라우저가 막음)
   var problemCb = null;

@@ -569,8 +569,10 @@
       B.phase = 'who';
       setBubble('누구일까?', '잘 보고 골라 봐!', '');
       setChoices(B.nameChoices, B.mon.name);
+      autoRead();
     }
-    // 📢 버튼을 누르면 읽기: 지금 문제와 보기 (자동으로 읽지는 않음)
+    // 문제 화면이 나오면 자동으로 읽고, 📢 버튼을 누르면 다시 읽음
+    function autoRead() { var my = B; later(function () { if (B === my && (B.phase === 'who' || B.phase === 'quiz')) readNow(); }, 400); }
     function readNow() {
       if (!B) return;
       if (B.phase === 'who') { VOICE.question({ q: '누구일까? 잘 보고 골라 봐!', choices: B.nameChoices }); return; }
@@ -613,7 +615,7 @@
       $('progress').textContent = '문제 ' + (B.qi + 1) + ' / ' + B.qs.length;
       setBubble(q.q, QUIZ.labels[q.cat], q.e || '');
       if (q.trace) askTrace(q);
-      else setChoices(shuffle([q.a].concat(q.w)), q.a);
+      else { setChoices(shuffle([q.a].concat(q.w)), q.a); autoRead(); }
     }
     // ✍️ 따라쓰기 문제: 보기 대신 쓰기 칸. 다 쓰면 정답, 선 밖으로 나가도 하트는 안 깎음.
     var bPad = null;
