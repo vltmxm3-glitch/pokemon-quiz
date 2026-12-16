@@ -15,7 +15,7 @@
     ballsOnField: 3,
     goldChance: 0.15,       // 볼이 새로 나올 때 금색일 확률
     goldPity: 6,            // 금색 없이 배틀을 이만큼 하면 다음 볼은 꼭 금색
-    uncaughtWeight: 4       // 아직 못 잡은 포켓몬이 더 잘 나오게
+    caughtChance: 0.1       // 그 지역에 아직 못 잡은 포켓몬이 남아 있으면, 이미 잡은 포켓몬은 10%만 나옴
   };
   var TYPES = {
     normal: ['노말', '#a8a77a'], fire: ['불꽃', '#ee8130'], water: ['물', '#6390f0'], electric: ['전기', '#e8b800'],
@@ -36,12 +36,6 @@
   function rand(n) { return Math.floor(Math.random() * n); }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = rand(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function pick(a) { return a[rand(a.length)]; }
-  function weighted(list, wf) {
-    var total = 0, ws = list.map(function (x) { var w = wf(x); total += w; return w; });
-    var r = Math.random() * total;
-    for (var i = 0; i < list.length; i++) { r -= ws[i]; if (r < 0) return list[i]; }
-    return list[list.length - 1];
-  }
   function josa(word, withBat, noBat) { // 이/가, 을/를, 은/는, 와/과
     var s = String(word).replace(/[^가-힣]/g, '');
     var ch = s.charCodeAt(s.length - 1) - 0xAC00;
@@ -497,7 +491,13 @@
       }
       var last = SAVE.data.stats.lastMon;
       if (pool.length > 1) pool = pool.filter(function (p) { return p.id !== last; });
-      return weighted(pool, function (p) { return SAVE.isCaught(p.id) ? 1 : CFG.uncaughtWeight; });
+      var fresh = pool.filter(function (p) { return !SAVE.isCaught(p.id); });
+      // 금색 볼: 이 지역 희귀 포켓몬을 다 잡았으면 다른 지역의 못 잡은 희귀 포켓몬도 나오게
+      if (gold && !fresh.length) fresh = POKEMON.filter(function (p) { return p.rare && p.id !== last && !SAVE.isCaught(p.id); });
+      var seen = pool.filter(function (p) { return SAVE.isCaught(p.id); });
+      // 못 잡은 포켓몬이 있으면 90%는 못 잡은 것 중에서, 10%만 이미 잡은 것 중에서 (다 잡았으면 잡은 것 중에서)
+      if (fresh.length && (!seen.length || Math.random() >= CFG.caughtChance)) return pick(fresh);
+      return pick(seen.length ? seen : pool);
     }
 
     function start(gold) {
