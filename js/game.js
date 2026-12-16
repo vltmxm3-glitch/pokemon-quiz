@@ -81,7 +81,47 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 7000);
   }
   $('toast').addEventListener('click', function () { this.hidden = true; });
+  // ---------- 앱 안 브라우저(카카오톡 등) → 크롬·사파리로 기록과 함께 옮겨 열기 ----------
+  var UA = navigator.userAgent || '';
+  var IN_KAKAO = /KAKAOTALK/i.test(UA), IS_ANDROID = /Android/i.test(UA);
+  function transferUrl() { // 지금 주소 + 기록을 담은 import 값
+    return location.origin + location.pathname + '?import=' + SAVE.exportCode();
+  }
+  function openInBrowser() {
+    var url = transferUrl();
+    if (IN_KAKAO) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return true; }
+    if (IS_ANDROID) { // 안드로이드 앱 안 브라우저: 크롬으로
+      location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+      return true;
+    }
+    return false; // 아이폰의 다른 앱 안 브라우저는 바로 열 수 없어서 링크 복사 안내
+  }
+  function showOpenInBrowser(why) {
+    openModal('<h3>📢 크롬에서 열어 주세요</h3>' +
+      '<p style="text-align:left;line-height:1.6">' + (why || '이 화면(카카오톡 등 앱 안 브라우저)은 글을 소리로 읽어 주는 기능이 없어요.') +
+      '<br>아래 버튼을 누르면 <b>잡은 포켓몬 기록과 함께</b> 크롬(아이폰은 사파리)에서 열려요.</p>' +
+      '<div class="actions"><button class="btn primary" id="obGo">🌐 크롬으로 열기</button><button class="btn" id="obCopy">🔗 링크 복사</button></div>' +
+      '<p class="note" id="obNote" style="font-size:1rem;opacity:.75"></p>');
+    $('obGo').addEventListener('click', function () {
+      if (!openInBrowser()) $('obNote').textContent = '이 화면에서는 바로 열 수 없어요. 「링크 복사」를 누르고 사파리 주소창에 붙여 넣어 주세요.';
+    });
+    $('obCopy').addEventListener('click', function () { copyText(transferUrl(), $('obNote')); });
+  }
+  function copyText(text, noteEl) {
+    var done = function () { if (noteEl) noteEl.textContent = '복사했어요! 다른 브라우저 주소창에 붙여 넣어 주세요.'; };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, fallback); return; }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { if (noteEl) noteEl.textContent = '복사가 안 돼요. 길게 눌러 복사해 주세요: ' + text; }
+      document.body.removeChild(ta);
+    }
+  }
   VOICE.onProblem(function (kind) {
+    if (kind === 'nosupport') { showOpenInBrowser(); return; }
     if (toastShown[kind]) return; toastShown[kind] = true;
     var M = {
       nosupport: '이 화면(앱 안 브라우저)은 읽어 주기를 못 해요. 오른쪽 위 ⋮ → "다른 브라우저로 열기"로 크롬(아이폰은 사파리)에서 열어 주세요.',
@@ -165,6 +205,8 @@
       '<div class="note">하나 이상은 켜 두어야 해요.</div><hr>' +
       '<div>📢 읽어 주기 음성</div><div class="note" id="voiceState"></div>' +
       '<button class="btn small" id="voiceTest">🔊 읽기 시험하기</button><hr>' +
+      '<div>📦 기록 옮기기</div><div class="note">기록은 브라우저마다 따로 저장돼요. 링크를 복사해서 다른 브라우저(또는 다른 휴대폰) 주소창에 붙여 넣으면 잡은 포켓몬·도장·따라쓰기 기록이 합쳐져요.</div>' +
+      '<button class="btn small" id="moveCopy">🔗 기록 옮기기 링크 복사</button><div class="note" id="moveNote"></div><hr>' +
       '<button class="btn small" id="resetBtn">기록 지우기 (도장은 남김)</button>' +
       '<div class="note" id="resetNote"></div></div>');
     document.querySelectorAll('[data-area]').forEach(function (cb) {
@@ -179,6 +221,7 @@
     $('voiceState').textContent = !vs.supported ? '이 브라우저는 읽어 주기를 지원하지 않아요. 크롬·삼성 인터넷·사파리로 열어 주세요.'
       : (vs.ko.length ? '한국어 음성 ' + vs.ko.length + '개 있음' + (vs.chosen ? ' · 사용: ' + vs.chosen : '')
         : '한국어 음성 목록이 비어 있어요(전체 ' + vs.total + '개). 시험하기로 소리가 나는지 확인해 주세요.');
+    $('moveCopy').addEventListener('click', function () { copyText(transferUrl(), $('moveNote')); });
     $('voiceTest').addEventListener('click', function () {
       if (!SAVE.data.settings.sound) { SAVE.data.settings.sound = true; SAVE.persist(); renderSound(); }
       VOICE.say([{ t: '안녕하세요. 포켓몬 퀴즈 탐험대예요.' }]);
@@ -957,6 +1000,15 @@
   });
   $('btnDexBack').addEventListener('click', function () { SFX.play('tap'); show(dexReturn); });
 
+  // ---------- 기록 가져오기: 주소에 ?import=… 가 있으면 합치고 주소에서 지움 ----------
+  var imported = null;
+  (function importFromUrl() {
+    var m = /[?&#]import=([A-Za-z0-9_-]+)/.exec(location.search + location.hash);
+    if (!m) return;
+    imported = SAVE.importCode(m[1]);
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  })();
+
   // ---------- 예전 기록 정리: 지역·잡은 순서가 없는 포켓몬 ----------
   // 지역 기록이 생기기 전에 잡은 포켓몬은 타입에 맞는 지역 집으로, 순서는 처음 잡은 날짜 순으로 정함
   (function migrateHomes() {
@@ -978,7 +1030,19 @@
   // ---------- 시작 ----------
   renderSound();
   show('title');
-  if (SAVE.stampToday()) { renderTitle(); setTimeout(function () { SFX.play('stamp'); showStamps(true); }, 400); }
+  if (imported) {
+    renderTitle();
+    setTimeout(function () { toast('기록을 옮겨 왔어요! 잡은 포켓몬 ' + imported.total + '마리' + (imported.added ? ' (새로 ' + imported.added + '마리)' : ''), 6000); }, 300);
+  }
+  // 카카오톡 안에서 열면: 읽어 주기가 안 되고 기록도 따로라서, 기록과 함께 바깥 브라우저로 한 번 자동으로 옮김
+  var movedOut = false;
+  if (IN_KAKAO) {
+    SAVE.stampToday(); renderTitle(); // 오늘 도장도 찍어서 함께 옮김
+    try { movedOut = !!sessionStorage.getItem('pq-kakao-out'); if (!movedOut) sessionStorage.setItem('pq-kakao-out', '1'); } catch (e) {}
+    if (!movedOut) setTimeout(function () { openInBrowser(); }, 300);
+    setTimeout(function () { showOpenInBrowser('카카오톡 안에서는 글을 소리로 읽어 주지 못하고, 잡은 포켓몬도 따로 저장돼요.'); }, 900);
+  }
+  if (!IN_KAKAO && SAVE.stampToday()) { renderTitle(); setTimeout(function () { SFX.play('stamp'); showStamps(true); }, 400); }
 
   // 시험용 손잡이 (.test 의 자동 시험에서 씀)
   window.PQ = { show: show, pick: pickQuestion, battle: Battle, practice: Practice, home: Home, field: Field, save: SAVE, cfg: CFG, regions: REGIONS, current: function () { return current; } };
