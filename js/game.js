@@ -584,6 +584,11 @@
           VOICE.question({ q: q.q, after: [{ t: VOICE.expr(pic), gap: 500 }, { t: q.chk.word, lang: 'en', gap: 500 }], choices: B.choices });
           return;
         }
+        // 영어 「cherry 그림을 찾아 봐!」처럼 보기가 그림뿐인 영어 문제: 보기 그림 이름을 읽으면 정답이 들리므로 질문만
+        if (q.cat === 'english' && B.choices.every(function (c) { return isEmojiOnly(String(c)); })) {
+          VOICE.question({ q: q.q, choices: [] });
+          return;
+        }
         // 한글 문제·개수 세기·모양 문제는 그림을 읽으면 정답이 들리므로 그림은 읽지 않음
         VOICE.question({ q: q.q, e: (q.cat === 'korean' || q.noReadE) ? '' : q.e, choices: B.choices });
         return;

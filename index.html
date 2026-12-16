@@ -10,7 +10,7 @@
 <script>
   // 새 버전 확인: 휴대폰 브라우저가 예전 파일을 붙잡고 있어도, 게임을 열면 version.txt 를 확인해
   // 숫자가 다르면 새 주소(?v=새 버전)로 한 번 다시 불러옴. 업데이트할 때 version.txt 와 아래 숫자, 파일 뒤 ?v= 를 함께 올림
-  window.APP_VERSION = '16';
+  window.APP_VERSION = '17';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
@@ -30,7 +30,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 <div id="app">
@@ -178,12 +178,12 @@
   </div>
 </div>
 
-<script src="js/pokemon-data.js?v=16"></script>
-<script src="js/questions.js?v=16"></script>
-<script src="js/sound.js?v=16"></script>
-<script src="js/voice.js?v=16"></script>
-<script src="js/save.js?v=16"></script>
-<script src="js/trace.js?v=16"></script>
-<script src="js/game.js?v=16"></script>
+<script src="js/pokemon-data.js?v=17"></script>
+<script src="js/questions.js?v=17"></script>
+<script src="js/sound.js?v=17"></script>
+<script src="js/voice.js?v=17"></script>
+<script src="js/save.js?v=17"></script>
+<script src="js/trace.js?v=17"></script>
+<script src="js/game.js?v=17"></script>
 </body>
 </html>
